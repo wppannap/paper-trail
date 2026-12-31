@@ -1,0 +1,32 @@
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Paper Trail</title>
+<link rel="stylesheet" href="https://cdnjs.cloudflare.com/ajax/libs/font-awesome/6.7.2/css/all.min.css">
+<link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=Lora:wght@500&family=Poppins:wght@400;600&display=swap">
+<link rel="stylesheet" href="static/style.css">
+</head>
+<body class="start">
+<header>
+  <b class="brand">Paper Trail <i class="fa-brands fa-bluesky" aria-hidden="true"></i></b>
+</header>
+<div class="hero"><h1>See where a post flies</h1><p>Paste a public Bluesky link to map its replies.</p></div>
+<form id="form">
+  <i class="fa-brands fa-bluesky" aria-hidden="true"></i>
+  <input id="url" type="url" required aria-label="Bluesky post link" placeholder="Enter URL">
+  <button>Launch</button>
+</form>
+<p id="status" role="status"></p>
+<main id="map">
+  <svg id="sky" aria-label="Reply tree"></svg>
+  <aside id="details" class="card" hidden></aside>
+  <div class="tools"><button id="fit">Fit</button> <span>white: direct · gold: 2nd level · red: 3rd and deeper</span></div>
+</main>
+<div id="lightbox" hidden><img alt=""></div>
+<script src="https://cdn.jsdelivr.net/npm/d3@7.9.0/dist/d3.min.js"></script>
+<script src="static/pipeline.js"></script>
+<script src="static/app.js"></script>
+</body>
+</html>
