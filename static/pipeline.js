@@ -121,23 +121,8 @@ function buildTree(posts) {
   const nodes = {};
   let root = null;
   for (const post of posts) {
-    const node = {
-      id: post.id,
-      author: post.author,
-      display_name: post.display_name || "",
-      avatar: post.avatar || "",
-      body: post.body,
-      likes: post.likes,
-      replies: post.replies || 0,
-      reposts: post.reposts || 0,
-      quotes: post.quotes || 0,
-      facets: post.facets || [],
-      embed: post.embed,
-      labels: post.labels || [],
-      depth: post.depth,
-      created_utc: post.created_utc,
-      children: [],
-    };
+    const node = { ...post, children: [] };
+    delete node.parent_id;
     nodes[post.id] = node;
     if (post.parent_id === null) root = node;
     else nodes[post.parent_id].children.push(node);
@@ -205,7 +190,6 @@ function analyzeTree(root) {
 }
 
 async function runAnalysis(url) {
-  urlToAtUri(url);
   const thread = await requestThread(urlToAtUri(url));
   const extra_requests = await addMissingReplies(thread);
   const flat = flatten(thread);

@@ -28,9 +28,9 @@ async function analyze(url) {
   status.textContent = "Folding your planes. Long threads can take a while.";
   try {
     const data = await runAnalysis(url);
-    show(data);
     status.textContent = data.stats.total_nodes === 1 ? "No replies yet." : "";
     status.className = "";
+    show(data);
   } catch (error) {
     status.className = "error";
     status.textContent = error.message;
@@ -67,8 +67,12 @@ function crowded() {
   return (root.children?.length || 0) > 60;
 }
 
+function isLeaf(d) {
+  return !kidsOf(d).length;
+}
+
 function leafCount(d) {
-  const kids = d.children || [];
+  const kids = kidsOf(d);
   return kids.length ? kids.reduce((sum, child) => sum + leafCount(child), 0) : 1;
 }
 
@@ -88,8 +92,8 @@ function placeBranch(node, start, end, radius) {
 
 function layoutCrowded() {
   const kids = root.children || [];
-  const leaves = kids.filter(d => !(d.children && d.children.length));
-  const branches = kids.filter(d => d.children && d.children.length);
+  const leaves = kids.filter(isLeaf);
+  const branches = kids.filter(d => !isLeaf(d));
   let radius = 180, index = 0, lastLeaf = 135;
   while (index < leaves.length) {
     const cap = Math.max(1, Math.floor(2 * Math.PI * radius / 34));
@@ -102,8 +106,8 @@ function layoutCrowded() {
     index += ring.length;
     radius += 45;
   }
-  const branchRadius = lastLeaf + 80;
   const total = branches.reduce((sum, branch) => sum + leafCount(branch), 0) || 1;
+  const branchRadius = Math.max(lastLeaf + 80, total * 34 / (2 * Math.PI));
   let angle = 0;
   for (const branch of branches) {
     const span = 2 * Math.PI * leafCount(branch) / total;
@@ -114,21 +118,24 @@ function layoutCrowded() {
   root.radius = 0;
 }
 
-function position(d) {
-  if (crowded()) return [d.radius * Math.cos(d.x), d.radius * Math.sin(d.x)];
+function layoutNormal() {
+  d3.tree().size([2 * Math.PI, 1]).separation((a, b) => a.parent === b.parent ? 1 : 1.5)(root);
   const first = Math.max(220, (root.children?.length || 0) * 40 / (2 * Math.PI));
-  const r = d.depth ? first + (d.depth - 1) * 110 : 0;
-  return [r * Math.cos(d.x), r * Math.sin(d.x)];
+  root.each(d => { d.radius = d.depth ? first + (d.depth - 1) * 110 : 0; });
+}
+
+function position(d) {
+  return [d.radius * Math.cos(d.x), d.radius * Math.sin(d.x)];
 }
 
 function draw() {
   if (crowded()) layoutCrowded();
-  else d3.tree().size([2 * Math.PI, 1]).separation((a, b) => a.parent === b.parent ? 1 : 1.5)(root);
+  else layoutNormal();
   const hot = new Set(selected ? selected.ancestors() : []);
   world.selectAll("*").remove();
   world.selectAll("path.link").data(root.links()).join("path")
     .attr("class", l => {
-      const leaf = crowded() && l.target.depth === 1 && !(l.target.children && l.target.children.length);
+      const leaf = crowded() && l.target.depth === 1 && isLeaf(l.target);
       return "link" + (leaf ? " leaf" : "") + (hot.has(l.target) ? " hot" : "");
     })
     .attr("d", l => {
@@ -144,7 +151,7 @@ function draw() {
   nodes.append("circle").attr("class", "halo").attr("r", 30);
   nodes.filter(d => !d.depth).html(`<circle class="halo" r="50"/><rect x="-40" y="-27" width="80" height="54" rx="8" fill="#fff" stroke="#10314f" stroke-width="1.5"/><path d="M-37-22L0 6L37-22" fill="none" stroke="#e4572e" stroke-width="3"/>`);
   const planes = nodes.filter(d => d.depth).append("g")
-    .attr("transform", d => `rotate(${d.x * 180 / Math.PI}) scale(${kidsOf(d).length ? 1.25 : 0.9})`);
+    .attr("transform", d => `rotate(${d.x * 180 / Math.PI}) scale(${isLeaf(d) ? 0.9 : 1.25})`);
   planes.append("path").attr("d", "M22 0L-16-15L-7 0Z").attr("fill", d => color(d.depth));
   planes.append("path").attr("d", "M22 0L-16 15L-7 0Z").attr("fill", d => color(d.depth)).attr("filter", "brightness(.85)");
   nodes.filter(d => d._children).append("text").attr("y", -20).text(d => `+${d._children.length}`);
