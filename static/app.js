@@ -1,6 +1,6 @@
 const $ = s => document.querySelector(s);
 const esc = s => String(s ?? "").replace(/[&<>"']/g, c => `&#${c.charCodeAt(0)};`);
-const color = d => d <= 1 ? "#ffffff" : d === 2 ? "#ffd166" : "#ff7a59";
+const color = d => d <= 1 ? "#10314f" : d === 2 ? "#c2410c" : "#8e24aa";
 const SENSITIVE = new Set(["porn", "sexual", "nudity", "graphic-media", "!warn", "!hide"]);
 const svg = d3.select("#sky"), world = svg.append("g");
 const zoom = d3.zoom().scaleExtent([0.05, 4]).on("zoom", e => world.attr("transform", e.transform));
@@ -29,9 +29,7 @@ async function analyze(url) {
   try {
     const data = await runAnalysis(url);
     show(data);
-    const missing = data.missing || 0;
-    status.textContent = data.stats.total_nodes === 1 ? "No replies yet."
-      : missing ? `${missing} ${missing === 1 ? "reply was" : "replies were"} counted by Bluesky but not returned.` : "";
+    status.textContent = data.stats.total_nodes === 1 ? "No replies yet." : "";
     status.className = "";
   } catch (error) {
     status.className = "error";
@@ -41,9 +39,24 @@ async function analyze(url) {
   }
 }
 
+function renderStats(data) {
+  const s = data.stats;
+  const retrieved = s.total_nodes - 1;
+  const counted = retrieved + (data.missing || 0);
+  $("#statsbar").hidden = false;
+  $("#statsbar").innerHTML = `
+    <div class="card"><b>${s.total_nodes}</b>total posts</div>
+    <div class="card"><b>${s.max_depth}</b>max depth</div>
+    <div class="card"><b>${s.max_breadth}</b>max breadth</div>
+    <div class="card"><b>${s.structural_virality.toFixed(2)}</b>structural virality</div>
+    <div class="card" title="Some replies counted by Bluesky are not returned by its API."><b>${retrieved} of ${counted}</b>replies retrieved</div>`;
+}
+
 function show(data) {
   result = data;
   document.body.classList.remove("start");
+  $("header").appendChild($("#form"));
+  renderStats(data);
   root = d3.hierarchy(data.tree);
   closePanel(false);
   draw();
@@ -129,7 +142,7 @@ function draw() {
     .on("click", (e, d) => { e.stopPropagation(); select(d); })
     .on("keydown", (e, d) => { if (e.key === "Enter") select(d); });
   nodes.append("circle").attr("class", "halo").attr("r", 30);
-  nodes.filter(d => !d.depth).html(`<circle class="halo" r="50"/><rect x="-40" y="-27" width="80" height="54" rx="8" fill="#fff"/><path d="M-37-22L0 6L37-22" fill="none" stroke="#e4572e" stroke-width="3"/>`);
+  nodes.filter(d => !d.depth).html(`<circle class="halo" r="50"/><rect x="-40" y="-27" width="80" height="54" rx="8" fill="#fff" stroke="#10314f" stroke-width="1.5"/><path d="M-37-22L0 6L37-22" fill="none" stroke="#e4572e" stroke-width="3"/>`);
   const planes = nodes.filter(d => d.depth).append("g")
     .attr("transform", d => `rotate(${d.x * 180 / Math.PI}) scale(${kidsOf(d).length ? 1.25 : 0.9})`);
   planes.append("path").attr("d", "M22 0L-16-15L-7 0Z").attr("fill", d => color(d.depth));
