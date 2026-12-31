@@ -1,6 +1,6 @@
 const $ = s => document.querySelector(s);
 const esc = s => String(s ?? "").replace(/[&<>"']/g, c => `&#${c.charCodeAt(0)};`);
-const color = d => ["#fff", "#fffdf6", "#ffd166", "#ff7a59"][Math.min(d, 3)];
+const color = d => d <= 1 ? "#ffffff" : d === 2 ? "#ffd166" : "#ff7a59";
 const SENSITIVE = new Set(["porn", "sexual", "nudity", "graphic-media", "!warn", "!hide"]);
 const svg = d3.select("#sky"), world = svg.append("g");
 const zoom = d3.zoom().scaleExtent([0.05, 4]).on("zoom", e => world.attr("transform", e.transform));
@@ -50,18 +50,74 @@ function show(data) {
   fit();
 }
 
+function crowded() {
+  return (root.children?.length || 0) > 60;
+}
+
+function leafCount(d) {
+  const kids = d.children || [];
+  return kids.length ? kids.reduce((sum, child) => sum + leafCount(child), 0) : 1;
+}
+
+function placeBranch(node, start, end, radius) {
+  node.x = (start + end) / 2;
+  node.radius = radius;
+  const kids = node.children || [];
+  if (!kids.length) return;
+  const total = kids.reduce((sum, child) => sum + leafCount(child), 0) || 1;
+  let angle = start;
+  for (const child of kids) {
+    const span = (end - start) * leafCount(child) / total;
+    placeBranch(child, angle, angle + span, radius + 110);
+    angle += span;
+  }
+}
+
+function layoutCrowded() {
+  const kids = root.children || [];
+  const leaves = kids.filter(d => !(d.children && d.children.length));
+  const branches = kids.filter(d => d.children && d.children.length);
+  let radius = 180, index = 0, lastLeaf = 135;
+  while (index < leaves.length) {
+    const cap = Math.max(1, Math.floor(2 * Math.PI * radius / 34));
+    const ring = leaves.slice(index, index + cap);
+    ring.forEach((node, i) => {
+      node.x = (i + 0.5) * 2 * Math.PI / ring.length;
+      node.radius = radius;
+    });
+    lastLeaf = radius;
+    index += ring.length;
+    radius += 45;
+  }
+  const branchRadius = lastLeaf + 80;
+  const total = branches.reduce((sum, branch) => sum + leafCount(branch), 0) || 1;
+  let angle = 0;
+  for (const branch of branches) {
+    const span = 2 * Math.PI * leafCount(branch) / total;
+    placeBranch(branch, angle, angle + span, branchRadius);
+    angle += span;
+  }
+  root.x = 0;
+  root.radius = 0;
+}
+
 function position(d) {
+  if (crowded()) return [d.radius * Math.cos(d.x), d.radius * Math.sin(d.x)];
   const first = Math.max(220, (root.children?.length || 0) * 40 / (2 * Math.PI));
   const r = d.depth ? first + (d.depth - 1) * 110 : 0;
   return [r * Math.cos(d.x), r * Math.sin(d.x)];
 }
 
 function draw() {
-  d3.tree().size([2 * Math.PI, 1]).separation((a, b) => a.parent === b.parent ? 1 : 1.5)(root);
+  if (crowded()) layoutCrowded();
+  else d3.tree().size([2 * Math.PI, 1]).separation((a, b) => a.parent === b.parent ? 1 : 1.5)(root);
   const hot = new Set(selected ? selected.ancestors() : []);
   world.selectAll("*").remove();
   world.selectAll("path.link").data(root.links()).join("path")
-    .attr("class", l => "link" + (hot.has(l.target) ? " hot" : ""))
+    .attr("class", l => {
+      const leaf = crowded() && l.target.depth === 1 && !(l.target.children && l.target.children.length);
+      return "link" + (leaf ? " leaf" : "") + (hot.has(l.target) ? " hot" : "");
+    })
     .attr("d", l => {
       const [a, b] = position(l.source), [c, d] = position(l.target);
       return `M${a},${b}Q${(a + c) / 2 + (d - b) * 0.15},${(b + d) / 2 - (c - a) * 0.15} ${c},${d}`;
